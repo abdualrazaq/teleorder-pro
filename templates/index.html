@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجر النخبة | اطلب مباشرة</title>
+    <script src="https://tailwindcss.com"></script>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <script src="https://telegram.org"></script>
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background-color: #0f172a; color: #f8fafc; }
+    </style>
+</head>
+<body class="pb-28">
+
+    <!-- الهيدر -->
+    <header class="bg-slate-900/80 backdrop-blur-md sticky top-0 z-40 border-b border-slate-800 px-4 py-4">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-extrabold text-amber-400">متجر النخبة ⚡</h1>
+                <p class="text-xs text-slate-400">توصيل سريع لجميع المحافظات</p>
+            </div>
+            <span class="bg-emerald-500/10 text-emerald-400 text-xs px-3 py-1 rounded-full border border-emerald-500/20">مفتوح الآن</span>
+        </div>
+    </header>
+
+    <!-- قائمة المنتجات -->
+    <main class="max-w-md mx-auto p-4 space-y-4" id="products-list">
+        <!-- ستتم تعبئة المنتجات تلقائياً عبر JS -->
+    </main>
+
+    <!-- نافذة إتمام الطلب -->
+    <div id="checkout-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center">
+        <div class="bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-2xl p-6 border-t sm:border border-slate-800">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-white">إتمام الطلب 🛍️</h2>
+                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white text-xl">&times;</button>
+            </div>
+            
+            <div id="cart-summary" class="bg-slate-800/50 rounded-xl p-3 mb-4 text-sm space-y-1 max-h-32 overflow-y-auto"></div>
+
+            <form id="order-form" class="space-y-3">
+                <input type="text" id="customer-name" required placeholder="الاسم الكامل" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-400">
+                <input type="tel" id="customer-phone" required placeholder="رقم الهاتف (واتساب)" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-400">
+                <input type="text" id="customer-address" required placeholder="المحافظة / المنطقة / أقرب نقطة دالة" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-400">
+                
+                <button type="submit" id="submit-btn" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3.5 rounded-xl transition shadow-lg shadow-amber-500/20">
+                    تأكيد وإرسال الطلب
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- شريط السلة السفلي -->
+    <div id="bottom-bar" class="fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-4 hidden">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div>
+                <p class="text-xs text-slate-400">المجموع الكلي</p>
+                <p class="text-lg font-extrabold text-amber-400"><span id="total-price">0</span> د.ع</p>
+            </div>
+            <button onclick="toggleModal(true)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-3 rounded-xl transition">
+                عرض السلة (<span id="total-count">0</span>)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) tg.expand();
+
+        const products = [
+            { id: 1, name: "سماعة بلوتوث احترافية Pro", price: 35000, desc: "عزل ضوضاء ممتاز وبطارية تدوم 24 ساعة", img: "🎧" },
+            { id: 2, name: "ساعة ذكية رياضية Ultra", price: 45000, desc: "شاشة AMOLED مقاومة للماء مع قياس النبض", img: "⌚" },
+            { id: 3, name: "باور بانك 20,000mAh شحن سريع", price: 30000, desc: "يدعم الشحن السريع PD لجميع الهواتف", img: "🔋" },
+            { id: 4, name: "حقيبة لابتوب مقاومة للماء", price: 25000, desc: "تصميم عصري مبطن لحماية عالية", img: "💼" }
+        ];
+
+        let cart = {};
+
+        function renderProducts() {
+            const container = document.getElementById('products-list');
+            container.innerHTML = products.map(p => `
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 bg-slate-800 rounded-xl flex items-center justify-center text-3xl">${p.img}</div>
+                        <div>
+                            <h3 class="font-bold text-slate-100 text-sm">${p.name}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">${p.desc}</p>
+                            <p class="text-amber-400 font-bold text-sm mt-1">${p.price.toLocaleString()} د.ع</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 bg-slate-800 rounded-xl p-1">
+                        <button onclick="updateCart(${p.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-bold">-</button>
+                        <span id="qty-${p.id}" class="text-sm font-bold w-4 text-center">0</span>
+                        <button onclick="updateCart(${p.id}, 1)" class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-bold">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateCart(id, change) {
+            cart[id] = (cart[id] || 0) + change;
+            if (cart[id] <= 0) delete cart[id];
+            document.getElementById(`qty-${id}`).innerText = cart[id] || 0;
+            updateBottomBar();
+        }
+
+        function updateBottomBar() {
+            let total = 0, count = 0;
+            for (const [id, qty] of Object.entries(cart)) {
+                const product = products.find(p => p.id == id);
+                total += product.price * qty;
+                count += qty;
+            }
+            document.getElementById('total-price').innerText = total.toLocaleString();
+            document.getElementById('total-count').innerText = count;
+            document.getElementById('bottom-bar').classList.toggle('hidden', count === 0);
+        }
+
+        function toggleModal(show) {
+            if (show) {
+                let summaryHTML = '';
+                for (const [id, qty] of Object.entries(cart)) {
+                    const p = products.find(item => item.id == id);
+                    summaryHTML += `<div class="flex justify-between text-slate-300"><span>${p.name} (x${qty})</span><span>${(p.price * qty).toLocaleString()} د.ع</span></div>`;
+                }
+                document.getElementById('cart-summary').innerHTML = summaryHTML;
+            }
+            document.getElementById('checkout-modal').classList.toggle('hidden', !show);
+        }
+
+        document.getElementById('order-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.innerText = 'جاري إرسال الطلب...';
+
+            const items = Object.entries(cart).map(([id, qty]) => {
+                const p = products.find(item => item.id == id);
+                return { name: p.name, qty, subtotal: p.price * qty };
+            });
+
+            const payload = {
+                name: document.getElementById('customer-name').value,
+                phone: document.getElementById('customer-phone').value,
+                address: document.getElementById('customer-address').value,
+                items: items,
+                total: document.getElementById('total-price').innerText
+            };
+
+            try {
+                const res = await fetch('/api/order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    alert('✅ تم إرسال طلبك بنجاح! سنتواصل معك قريباً.');
+                    cart = {};
+                    renderProducts();
+                    updateBottomBar();
+                    toggleModal(false);
+                }
+            } catch (err) {
+                alert('حدث خطأ في الاتصال بالسيرفر.');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'تأكيد وإرسال الطلب';
+            }
+        });
+
+        renderProducts();
+    </script>
+</body>
+</html>
